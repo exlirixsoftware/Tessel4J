@@ -12,6 +12,7 @@ import javax.swing.JButton;
 import javax.swing.JTextField;
 import javax.swing.WindowConstants;
 import net.tessel.gallery.pages.ButtonsPage;
+import net.tessel.gallery.pages.CodeEditorPage;
 import net.tessel.gallery.pages.CollectionsPage;
 import net.tessel.gallery.pages.DesignPage;
 import net.tessel.gallery.pages.DialogsPage;
@@ -67,6 +68,7 @@ public class GalleryFrame extends TesselFrame {
         navigation.addHeader("Controls");
         navigation.addItem("Buttons", Symbol.TOUCH_POINTER, () -> new ButtonsPage().scroll());
         navigation.addItem("Text & Input", Symbol.EDIT, () -> new InputsPage().scroll());
+        navigation.addItem("Code Editor", Symbol.CODE, () -> new CodeEditorPage().scroll());
         navigation.addItem("Rich Text", Symbol.FONT, () -> new RichTextPage().scroll());
         navigation.addItem("Selection", Symbol.CHECKBOX_COMPOSITE, () -> new SelectionPage().scroll());
         navigation.addItem("Collections", Symbol.LIST, () -> new CollectionsPage().scroll());

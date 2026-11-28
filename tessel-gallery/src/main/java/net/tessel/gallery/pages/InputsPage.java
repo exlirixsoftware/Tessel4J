@@ -1,8 +1,10 @@
 package net.tessel.gallery.pages;
 
 import java.awt.BorderLayout;
+import java.awt.FlowLayout;
 import java.util.Calendar;
 import java.util.Date;
+import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -14,11 +16,15 @@ import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import javax.swing.SpinnerDateModel;
 import javax.swing.SpinnerNumberModel;
+import javax.swing.SwingUtilities;
 import net.tessel.gallery.Layouts;
 import net.tessel.gallery.Page;
 import net.tessel.laf.Tessel;
 import net.tessel.laf.TextStyle;
+import net.tessel.laf.components.FloatingKeyboard;
 import net.tessel.laf.components.NumberBox;
+import net.tessel.laf.components.ToggleSwitch;
+import net.tessel.laf.components.VirtualKeyboard;
 import net.tessel.laf.icons.FontIcon;
 import net.tessel.laf.icons.Symbol;
 
@@ -114,6 +120,33 @@ public class InputsPage extends Page {
                         Layouts.field("Optional (can be empty)", optional),
                         Layouts.field("Hour (wraps around)", wrapping)),
                 numberResult));
+
+        // Virtual keyboard
+        JTextField keyboardField = Tessel.placeholder(new JTextField(), "Tap here, then type with the keys below");
+        JTextArea keyboardArea = Tessel.placeholder(new JTextArea(3, 20), "Multi-line text: Enter adds a line break");
+        keyboardArea.setLineWrap(true);
+        keyboardArea.setWrapStyleWord(true);
+        NumberBox keyboardNumber = new NumberBox(12, 0, 1000);
+        VirtualKeyboard keyboard = new VirtualKeyboard();
+        JComboBox<VirtualKeyboard.KeyLayout> keyLayout = new JComboBox<>(VirtualKeyboard.KeyLayout.values());
+        keyLayout.setSelectedItem(keyboard.getKeyLayout());
+        keyLayout.addActionListener(e -> keyboard.setKeyLayout((VirtualKeyboard.KeyLayout) keyLayout.getSelectedItem()));
+        ToggleSwitch numberRow = new ToggleSwitch("Number row", true);
+        numberRow.addItemListener(e -> keyboard.setNumberRowVisible(numberRow.isSelected()));
+        JButton floating = new JButton("Floating keyboard");
+        FloatingKeyboard[] window = new FloatingKeyboard[1];
+        floating.addActionListener(e -> {
+            if (window[0] == null) window[0] = new FloatingKeyboard(SwingUtilities.getWindowAncestor(this));
+            window[0].open(null);
+        });
+        JPanel keyboardHolder = Layouts.panel(new FlowLayout(FlowLayout.CENTER, 0, 0));
+        keyboardHolder.add(keyboard);
+        section("Virtual keyboard", Layouts.stack(12,
+                Layouts.columns(16, keyboardField, new JScrollPane(keyboardArea), keyboardNumber),
+                keyboardHolder,
+                Layouts.row(Tessel.label("Layout", TextStyle.BODY), keyLayout, numberRow, floating),
+                Tessel.label("Hold a letter for accents, tap Shift twice for caps lock, and hold Backspace to repeat.",
+                        TextStyle.CAPTION)));
 
         // Sliders
         JSlider volume = new JSlider(0, 100, 64);
