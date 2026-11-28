@@ -32,7 +32,7 @@ import javax.swing.UnsupportedLookAndFeelException;
  */
 public final class Tessel {
 
-    public static final String VERSION = "1.1.0";
+    public static final String VERSION = "1.2.0";
 
     /** Client property: {@link ButtonStyle} (or its name) of a button. */
     public static final String BUTTON_STYLE = "Tessel.buttonStyle";

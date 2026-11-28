@@ -3,11 +3,12 @@
 #
 #   ./build.sh         -> dist/tessel-laf-<v>.jar, tessel-laf-<v>-sources.jar, tessel-gallery-<v>.jar
 #   ./build.sh --run   -> builds, then starts the gallery
+#   ./build.sh --test  -> builds, then runs the unit tests (needs lib/junit-platform-console-standalone-*.jar)
 #
 # Requires JDK 17+. Uses $JAVA_HOME, or the JDK of the 'java' on the PATH.
 set -euo pipefail
 
-VERSION=1.1.0
+VERSION=1.2.0
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 # Git Bash / Cygwin: hand Windows-style paths to the Windows JDK tools.
 if command -v cygpath >/dev/null 2>&1; then ROOT="$(cygpath -m "$ROOT")"; fi
@@ -66,6 +67,21 @@ EOF
 echo
 ls -l "$DIST"
 
-if [ "${1:-}" = "--run" ]; then
-  "$JAVA" -jar "$DIST/tessel-gallery-$VERSION.jar"
-fi
+for arg in "$@"; do
+  if [ "$arg" = "--test" ]; then
+    JUNIT=$(ls "$ROOT"/lib/junit-platform-console-standalone-*.jar 2>/dev/null | head -1 || true)
+    [ -n "$JUNIT" ] || { echo "Tests need lib/junit-platform-console-standalone-<version>.jar (see lib/README.md)." >&2; exit 1; }
+    echo
+    echo "Compiling tests..."
+    mkdir -p "$BUILD/test"
+    find "$ROOT/tessel-laf/src/test/java" -name '*.java' > "$BUILD/test-sources.txt"
+    "$JAVAC" --release 17 -encoding UTF-8 -cp "$JUNIT$CP_SEP$DIST/tessel-laf-$VERSION.jar" -d "$BUILD/test" @"$BUILD/test-sources.txt"
+    "$JAVA" -Dtessel.codeEditor.config.dir="$BUILD/test-config" -jar "$JUNIT" execute \
+      --class-path "$DIST/tessel-laf-$VERSION.jar" --class-path "$BUILD/test" --scan-classpath "$BUILD/test" --details=summary
+  fi
+done
+for arg in "$@"; do
+  if [ "$arg" = "--run" ]; then
+    "$JAVA" -jar "$DIST/tessel-gallery-$VERSION.jar"
+  fi
+done

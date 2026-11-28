@@ -8,8 +8,128 @@ that break existing code would raise the major version.
 
 | Version | Date       | Summary |
 | ------- | ---------- | ------- |
+| [1.2.0](#120---2026-11-22) | 2026-11-22 | `CodeEditor` with macros and a spell checker, `RichTextEditor`, `VirtualKeyboard` and `FloatingKeyboard`, themed `JTextPane` / `JEditorPane`, and working text key bindings. |
 | [1.1.0](#110---2026-10-07) | 2026-10-07 | File and color choosers, tool bar overflow, internal frames, dialogs with Tessel window chrome, and new components. |
 | [1.0.0](#100---2026-09-26) | 2026-09-26 | First release: themeable look and feel, every standard control, and the core Tessel components. |
+
+---
+
+## [1.2.0] - 2026-11-22
+
+Everything below is additive except the fixes. Code written against 1.1.0 keeps compiling and running.
+
+### Added
+
+#### Standard Swing controls that now have a Tessel look
+
+- **`JTextPane` and `JEditorPane`** (`TesselTextPaneUI`, `TesselEditorPaneUI`) were drawn by the Basic delegates; they
+  now match the other text controls.
+  - Placeholder text (`Tessel.placeholder`), hover and focus outline in a scroll pane, themed selection and caret.
+  - **HTML follows the theme.** A generated style sheet sets the text color and font, headings, links (accent), `code`,
+    `pre`, block quotes and tables, and is re-applied when the theme, the accent or the pane's font changes. It is
+    linked to the `HTMLDocument` instead of added to it, so `getText()` does not include it and a `<style>` in the
+    content still takes precedence.
+  - Undo and redo (Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z) for editable panes; a run of typed or deleted characters counts as
+    one step. The history survives a theme change.
+  - Ctrl+B, Ctrl+I and Ctrl+U on panes with a styled editor kit.
+  - Context menu (Undo, Redo, Cut, Copy, Paste, Delete, Select all; Open link and Copy link address over an HTML
+    link), also on the context-menu key and Shift+F10. A pane with its own `componentPopupMenu` keeps it, and
+    `Tessel.CONTEXT_MENU` set to `false` turns the menu off.
+
+#### New components (`net.tessel.laf.components`)
+
+- **`CodeEditor`** (`net.tessel.laf.components.code`): a complete code editor in one `JPanel`.
+  - Syntax highlighting with an incremental per-line token cache (Java and plain text built in, other languages
+    through `Lexer` and `LanguageRegistry`), Javadoc tokens, bracket matching, auto-closing pairs, smart indent,
+    comment toggling, duplicate / move / delete lines, grouped undo and zoom.
+  - Gutter with line numbers, clickable icons that follow edits (`setLineIcon`), brace folding with three marker
+    styles and a hover preview of the hidden lines, a minimap, and an error strip with squiggles
+    (`setProblems`, F2 to jump), find matches and the caret line.
+  - Multiple carets (Alt+Shift+Click, box selection, next / all occurrences), an inline find / replace bar with
+    regex, go to line, a status bar (position, selection, language, encoding, line ending, INS/OVR), file
+    `open` / `save` / `saveAs` on background threads with BOM and line-separator preservation, and file drop.
+  - Autocomplete (`CompletionManager`): pluggable `CompletionProvider`s with timeouts and cancellation, fuzzy
+    ranking with usage history, snippets, signature help, and Java providers (keywords, locals, members with type
+    inference, JDK types with auto-import, annotations).
+  - Follows Tessel: `Theme.tessel()` / `Theme.fromPalette(Palette)` build the colours from the active palette and
+    the editor re-themes itself on `Tessel.setTheme` and `Tessel.setAccent` while it is on screen
+    (`setFollowTesselTheme`; `setTheme` pins a theme of your own). It uses the Tessel monospaced font and the
+    rounded input outline, accent-colored while focused.
+  - **Macros** (`macro.MacroManager`, `Macro`, `MacroStep`, `MacroListener`): record typed text and editor actions
+    (Ctrl+Shift+R, "REC" in the status bar), play the last macro (Ctrl+Shift+E), `play(macro, times)` as one undo
+    step, `playUntilNoProgress`, an in-memory library by name, and a line-based text form
+    (`Macro.parse`, `exportMacros` / `importMacros`). Replay goes through the keyboard's typing logic and the
+    editor's action map; autocomplete is off while recording and playing. `CodeEditor.insertTyped` and
+    `setTypedTextObserver` are the hooks.
+  - **Spell checker** (`spelling.SpellCheckManager`, `SpellChecker`, `DictionarySpellChecker`, `SpellCheckOptions`,
+    `Misspelling`, `WordTokenizer`, `Morphology`): wavy underlines for misspelled words in comments, strings,
+    plain text and optionally identifiers; sliced background scan after edits; F7 / Shift+F7 navigation, Alt+Enter
+    or right-click popup with suggestions, Ignore All and Add to Dictionary (user dictionary file); a built-in
+    English starter list with inflection rules, Hunspell `.dic` / word-list loading, `discover(Locale)` for system
+    dictionaries, and a `SpellChecker` interface for other engines. `CodeTextArea.addSquiggleModel` draws extra
+    squiggles without touching the error strip.
+  - The code came from a standalone project (`com.ide.code.editor`) and moved into the `net.tessel.laf.components.code`
+    package unchanged apart from that rename, the Tessel theme and font, the outline, and the config directory
+    (`~/.tessel4j/code-editor`, or the `tessel.codeEditor.config.dir` system property). Its guide is
+    `docs/code-editor.md`.
+- **`VirtualKeyboard`**: an on-screen keyboard for touch screens and kiosks. QWERTY, QWERTZ, AZERTY (`KeyLayout.forLocale`
+  picks one from the default locale) and a numeric pad; optional number row; shift with caps lock on a double tap;
+  a symbols page with a second page behind Shift; accented variants on long press; Backspace and arrow keys repeat
+  while held. It types into the focused `JTextComponent` (or a fixed `setTarget`) without taking the focus, and
+  reports every key to `KeyPressListener`s for applications that do not type into a text component.
+- **`FloatingKeyboard`**: a `VirtualKeyboard` in a non-focusable, draggable window with a shadow and a close key,
+  opened at the bottom of a window with `open(target)`.
+- **`RichTextEditor`**: a `RichTextToolBar` above a `JTextPane` in a scroll pane. `Format.STYLED` (default),
+  `Format.HTML` and `Format.RTF`; `setText`/`getText` for the first two, `read`/`write` streams for all (RTF is an
+  8-bit format). Also `setEditable`, `setToolBarVisible` and `setPlaceholder`.
+- **`RichTextToolBar`**: undo and redo, font family and size, bold, italic, underline, strikethrough, text color and
+  highlight (split buttons with swatches, "More colors..." and "No color"), four alignments and clear formatting.
+  Follows the caret, is disabled for read-only panes, and works with any `JTextPane` or styled `JEditorPane`.
+
+#### Library additions
+
+- **`RichText`**: API for text panes. Formatting of the selection or the text typed next (`toggleBold`, `toggleItalic`,
+  `toggleUnderline`, `toggleStrikeThrough`, `setFontFamily`, `setFontSize`, `setTextColor`, `setHighlight`,
+  `setAlignment`, `clearFormatting`) with the matching queries (`isBold`, `fontFamily`, `characterColor`, `alignment`,
+  ...; HTML tags such as `<b>` are recognized); undo (`undo`, `redo`, `canUndo`, `canRedo`, `discardUndo`,
+  `undoManager`); and links (`enableLinks`, `disableLinks`, `linkAt`, `openLink`, `resolveLink`).
+- **`Tessel.CONTEXT_MENU`**: client property that turns the text pane context menu off.
+- `TesselStrings`: Undo, Redo, Cut, Copy, Paste, Delete, Select all, link and formatting texts in all five languages.
+- Look and feel defaults `EditorPane.margin` and `TextPane.margin`, and the UI classes `EditorPaneUI` and `TextPaneUI`.
+- `build.sh --test` and `build.ps1 -Test` compile and run the unit tests of `tessel-laf` (200 tests for the code
+  editor and its macros and spell checker) with the JUnit console launcher from `lib/`; see `lib/README.md`.
+
+#### Gallery
+
+- New **Code Editor** page (it replaces the standalone demo application): the editor with a sample Java file, a
+  checker feeding the error strip, breakpoint icons, a custom completion provider, language / caret / fold marker
+  selectors, minimap, whitespace, read-only and "Follow Tessel theme" switches, and file open / save.
+- New **Virtual keyboard** section on the Text & Input page: an embedded keyboard for a text field, a text area and a
+  `NumberBox`, a layout selector, a number row switch, and a button that opens the floating keyboard.
+- New **Rich Text** page: a `RichTextEditor`, an HTML viewer with clickable links (through a handler) and its context
+  menu, live HTML source next to its preview, and text panes in their placeholder, read-only and disabled states.
+
+### Fixed
+
+- **Text controls had no key bindings.** `BasicLookAndFeel` does not define the input maps of text components (Metal
+  and the other look and feels do), so Backspace, Delete, the arrow keys, Home / End, Ctrl+A / C / V / X, and
+  Enter and Tab in multi-line text did nothing while typing characters still worked. `TesselLookAndFeel` now
+  defines them for `JTextField`, `JPasswordField` (no cut, copy or word jumps), `JFormattedTextField` (and so the
+  spinner editors: Esc reverts, Up / Down step), `JTextArea`, `JTextPane` and `JEditorPane`.
+- **A native Windows title bar painted over the custom one while dragging a `TesselFrame`** (it stayed until the next
+  activation change). Windows repaints the caption when `WM_SETICON` or `WM_SETTEXT` arrives, and AWT sends the icon
+  again as a drag starts. `NativeWindowEffects` now handles those messages, like activation changes, with painting
+  suppressed.
+- **Combo box popups cut long items off at the combo's width.** The popup now grows to fit the longest item (up to
+  the screen width).
+
+### Known limitations
+
+- The text pane tool bar has no lists, links or images, and `HTMLEditorKit` writes formatting as `<b>`/`<font>` tags
+  rather than CSS. In an HTML document, a selection that starts at position 0 also formats the invisible head.
+- The built-in spell checker dictionary is a starter list of about two thousand English words; load a real
+  dictionary for serious use. Hunspell affix rules are not applied.
+- The code editor's autocomplete resolves types from the current file and the JDK only.
 
 ---
 
@@ -40,19 +160,6 @@ These need no code changes: install the look and feel and use the usual Swing cl
   - The picker includes an **opacity (transparency) slider** and an alpha field, so the chooser can return colors with
     an alpha channel; opaque colors compare equal to plain `Color`s as before. Hide it with
     `chooser.putClientProperty(Tessel.COLOR_CHOOSER_ALPHA, false)`.
-- **`JTextPane` and `JEditorPane`** (`TesselTextPaneUI`, `TesselEditorPaneUI`) were drawn by the Basic delegates; they
-  now match the other text controls.
-  - Placeholder text (`Tessel.placeholder`), hover and focus outline in a scroll pane, themed selection and caret.
-  - **HTML follows the theme.** A generated style sheet sets the text color and font, headings, links (accent), `code`,
-    `pre`, block quotes and tables, and is re-applied when the theme, the accent or the pane's font changes. It is
-    linked to the `HTMLDocument` instead of added to it, so `getText()` does not include it and a `<style>` in the
-    content still takes precedence.
-  - Undo and redo (Ctrl+Z, Ctrl+Y, Ctrl+Shift+Z) for editable panes; a run of typed or deleted characters counts as
-    one step. The history survives a theme change.
-  - Ctrl+B, Ctrl+I and Ctrl+U on panes with a styled editor kit.
-  - Context menu (Undo, Redo, Cut, Copy, Paste, Delete, Select all; Open link and Copy link address over an HTML
-    link), also on the context-menu key and Shift+F10. A pane with its own `componentPopupMenu` keeps it, and
-    `Tessel.CONTEXT_MENU` set to `false` turns the menu off.
 - **`JToolBar`** (`TesselToolBarUI`, `TesselToolBarSeparatorUI`)
   - Rounded surface with an outline (`TesselBorders.ToolBarBorder`) and a dotted grip when the bar is floatable;
     floating and docking still work, in both orientations.
@@ -106,12 +213,6 @@ These need no code changes: install the look and feel and use the usual Swing cl
   - Follows its target when the window is resized, scrolled or moved, and closes when the target is hidden.
   - Light dismiss (Esc or a click elsewhere, on by default) and a `CloseReason` passed to close listeners.
   - `setTailVisible(false)` turns it into a plain flyout.
-- **`RichTextEditor`**: a `RichTextToolBar` above a `JTextPane` in a scroll pane. `Format.STYLED` (default),
-  `Format.HTML` and `Format.RTF`; `setText`/`getText` for the first two, `read`/`write` streams for all (RTF is an
-  8-bit format). Also `setEditable`, `setToolBarVisible` and `setPlaceholder`.
-- **`RichTextToolBar`**: undo and redo, font family and size, bold, italic, underline, strikethrough, text color and
-  highlight (split buttons with swatches, "More colors..." and "No color"), four alignments and clear formatting.
-  Follows the caret, is disabled for read-only panes, and works with any `JTextPane` or styled `JEditorPane`.
 - **`ColorPicker`**: saturation / brightness square, hue slider, optional opacity slider, hex field, RGB(A) number
   boxes and a swatch row. Keyboard operable (arrow keys, Shift for bigger steps) and usable on its own.
 
@@ -126,14 +227,6 @@ These need no code changes: install the look and feel and use the usual Swing cl
   German, French, Spanish and Romanian, following the default locale. Replace any text, or add a language, with
   `UIManager.put("Tessel.<key>", "...")`. Standard dialog buttons (Open, Cancel, Save) keep using the JDK's own
   translations.
-- **`RichText`**: API for text panes. Formatting of the selection or the text typed next (`toggleBold`, `toggleItalic`,
-  `toggleUnderline`, `toggleStrikeThrough`, `setFontFamily`, `setFontSize`, `setTextColor`, `setHighlight`,
-  `setAlignment`, `clearFormatting`) with the matching queries (`isBold`, `fontFamily`, `characterColor`, `alignment`,
-  ...; HTML tags such as `<b>` are recognized); undo (`undo`, `redo`, `canUndo`, `canRedo`, `discardUndo`,
-  `undoManager`); and links (`enableLinks`, `disableLinks`, `linkAt`, `openLink`, `resolveLink`).
-- **`Tessel.CONTEXT_MENU`**: client property that turns the text pane context menu off.
-- `TesselStrings`: Undo, Redo, Cut, Copy, Paste, Delete, Select all, link and formatting texts in all five languages.
-- Look and feel defaults `EditorPane.margin` and `TextPane.margin`, and the UI classes `EditorPaneUI` and `TextPaneUI`.
 - **`Tessel.PROGRESS_STATE`**: client property holding the `ProgressState` of a `JProgressBar`.
 - **`Tessel.TOOLBAR_OVERFLOW`**: client property that switches the tool bar overflow off.
 - **`Tessel.COLOR_CHOOSER_ALPHA`**: client property that hides the `JColorChooser` opacity slider.
@@ -151,8 +244,6 @@ These need no code changes: install the look and feel and use the usual Swing cl
 - New **Pickers** page: file dialogs (open, open several, save, choose folder), an embedded file chooser, the
   `ColorPicker` with an opacity switch, a button that applies the picked color as the app accent, and a
   `JColorChooser` dialog.
-- New **Rich Text** page: a `RichTextEditor`, an HTML viewer with clickable links (through a handler) and its context
-  menu, live HTML source next to its preview, and text panes in their placeholder, read-only and disabled states.
 - New sections: split and drop-down buttons (Buttons), `NumberBox` variants (Text & Input), a tool bar with an
   adjustable width to try the overflow menu (Menus & Tooltips), and teaching tips in every placement plus a flyout
   (Feedback), progress states (Feedback) and a breadcrumb bar (Layout).
@@ -234,8 +325,6 @@ These need no code changes: install the look and feel and use the usual Swing cl
 - The tool bar overflow only moves buttons and separators.
 - `TabView` content that is an opaque `JPanel` paints the default panel color over the tab surface; make it
   non-opaque or put it in a `Card`.
-- The text pane tool bar has no lists, links or images, and `HTMLEditorKit` writes formatting as `<b>`/`<font>` tags
-  rather than CSS. In an HTML document, a selection that starts at position 0 also formats the invisible head.
 - `TeachingTip` is drawn inside the window's layered pane, so it cannot extend beyond the window.
 - Tested on Windows 11 with JDK 26 only; macOS and Linux are expected to work but were not exercised. It will be added in the next version.
 
@@ -316,5 +405,6 @@ Rounded, flat, Fluent-inspired delegates with hover, pressed, focus-ring (keyboa
   `tessel-laf-<version>.jar`, and write `tessel-laf-<version>-sources.jar` and `tessel-gallery-<version>.jar` to
   `dist/`.
 
+[1.2.0]: #120---2026-11-22
 [1.1.0]: #110---2026-10-07
 [1.0.0]: #100---2026-09-26

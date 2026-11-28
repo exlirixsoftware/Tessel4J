@@ -6,7 +6,7 @@ A modern, themeable **look and feel for Java Swing**, matching the design of [Te
 - Light, dark and system themes, switchable at runtime
 - Custom accent colors (or the Windows accent)
 - Every standard Swing control restyled: rounded, flat, Fluent-inspired - including `JFileChooser`, `JColorChooser`, `JToolBar` (with an overflow menu) and `JInternalFrame` / `JDesktopPane`
-- Modern components: `TesselFrame` (custom title bar), `NavigationView`, `TabView`, `ContentDialog`, `TeachingTip`, `Snackbar`, `InfoBar`, `Card`, `SettingsCard`, `Expander`, `BreadcrumbBar`, `SplitButton`, `DropDownButton`, `NumberBox`, `ColorPicker`, `RichTextEditor`, `RichTextToolBar`, `TesselDialog`, `ToggleSwitch`, `ProgressRing`, `Badge`, `Avatar`, `TextBlock`, `FontIcon`
+- Modern components: `TesselFrame` (custom title bar), `NavigationView`, `TabView`, `ContentDialog`, `TeachingTip`, `Snackbar`, `InfoBar`, `Card`, `SettingsCard`, `Expander`, `BreadcrumbBar`, `SplitButton`, `DropDownButton`, `NumberBox`, `ColorPicker`, `RichTextEditor`, `RichTextToolBar`, `VirtualKeyboard`, `FloatingKeyboard`, `CodeEditor`, `TesselDialog`, `ToggleSwitch`, `ProgressRing`, `Badge`, `Avatar`, `TextBlock`, `FontIcon`
 - On Windows, `TesselFrame` gets real native chrome: DWM drop shadow, Windows 11 rounded corners, and native drag/edge-resize/Aero Snap/Snap Layouts hit-testing - while still painting its own themed title bar
 - Pure Java 17+, **zero runtime dependencies** for consumers (the jar bundles what it needs for the Windows native chrome above)
 
@@ -23,14 +23,14 @@ Tessel4J
 
 | File | Use |
 | --- | --- |
-| `dist/tessel-laf-1.1.0.jar` | add to your project's classpath |
-| `dist/tessel-laf-1.1.0-sources.jar` | sources, for IDE navigation / Javadoc |
-| `dist/tessel-gallery-1.1.0.jar` | runnable demo (keep it next to `tessel-laf-1.1.0.jar`) |
+| `dist/tessel-laf-1.2.0.jar` | add to your project's classpath |
+| `dist/tessel-laf-1.2.0-sources.jar` | sources, for IDE navigation / Javadoc |
+| `dist/tessel-gallery-1.2.0.jar` | runnable demo (keep it next to `tessel-laf-1.2.0.jar`) |
 
 Run the gallery:
 
 ```bash
-java -jar dist/tessel-gallery-1.1.0.jar
+java -jar dist/tessel-gallery-1.2.0.jar
 ```
 
 Rebuild from source (only a JDK 17+ is needed — no Maven or Gradle):
@@ -40,7 +40,7 @@ Rebuild from source (only a JDK 17+ is needed — no Maven or Gradle):
 ./build.sh         # macOS / Linux
 ```
 
-The scripts use `JAVA_HOME`, or the JDK of the `java` on your `PATH`. Building also needs the JNA jars in `lib/` — see [`lib/README.md`](lib/README.md); they're a build-time dependency only and end up merged into `dist/tessel-laf-1.1.0.jar`, so consumers of that jar don't need them.
+The scripts use `JAVA_HOME`, or the JDK of the `java` on your `PATH`. Building also needs the JNA jars in `lib/` — see [`lib/README.md`](lib/README.md); they're a build-time dependency only and end up merged into `dist/tessel-laf-1.2.0.jar`, so consumers of that jar don't need them.
 
 ## Getting started
 
@@ -222,6 +222,50 @@ dialog.setCloseButtonText("Cancel");
 dialog.setPrimaryDestructive(true);
 if (dialog.showModal(frame) == ContentDialog.Result.PRIMARY) { ... }   // or showAsync(frame)
 ```
+
+### VirtualKeyboard and FloatingKeyboard
+
+An on-screen keyboard for touch screens and kiosks. It types into a text component without taking the keyboard focus away from it, so the caret keeps blinking while you tap.
+
+```java
+VirtualKeyboard keyboard = new VirtualKeyboard();            // QWERTZ for German, AZERTY for French, else QWERTY
+panel.add(keyboard, BorderLayout.SOUTH);                     // types into whichever text component has the focus
+
+keyboard.setKeyLayout(VirtualKeyboard.KeyLayout.NUMPAD);     // QWERTY, QWERTZ, AZERTY, NUMPAD
+keyboard.setTarget(amountField);                             // always type into one component (null = follow focus)
+keyboard.setNumberRowVisible(false);
+keyboard.addKeyPressListener(key -> log(key.getText(), key.getSpecial()));   // for non-text targets
+
+FloatingKeyboard floating = new FloatingKeyboard(frame);     // the same keyboard in a window that never takes focus
+floating.open(searchField);                                  // or open(null) to follow the focus
+```
+
+- **Shift** capitalizes the next letter, a double tap is caps lock. **&123** switches to digits and symbols; Shift there shows a second page of symbols.
+- **Hold a letter or symbol** for its variants (`e` offers `è é ê ë ē ę €`) and drag to one; **Backspace and the arrow keys repeat** while held.
+- Enter fires a `JTextField`'s action and inserts a line break in a text area or pane. It works with `NumberBox`, `JPasswordField`, `JTextPane` and every other `JTextComponent`.
+- `FloatingKeyboard` has a close key, can be dragged by the gaps between the keys, and opens at the bottom of its window. Without per-pixel transparency (some Linux setups) it is a plain rectangle.
+
+### CodeEditor
+
+A code editor in one `JPanel` (`net.tessel.laf.components.code.CodeEditor`), with no dependencies besides Tessel4J. It follows the Tessel theme and accent, uses the Tessel monospaced font and has the rounded input outline.
+
+```java
+CodeEditor editor = new CodeEditor();
+editor.setLanguage("Java");
+editor.setText(source);                                  // or editor.open(Path.of("Main.java"))
+editor.addDirtyListener((ed, dirty) -> frame.setTitle((dirty ? "*" : "") + ed.getDisplayName()));
+editor.setProblems(List.of(new CodeEditor.Problem(12, MarkerSeverity.ERROR, "';' expected", 31, 0)));
+frame.add(editor);                                       // editor.dispose() when you discard it
+```
+
+- Incremental syntax highlighting (Java and plain text built in; add languages with a small `Lexer`), bracket matching, auto-closing, smart indent, comment toggling and grouped undo.
+- Line-number gutter with clickable icons (breakpoints, bookmarks), brace folding with hover preview, a minimap, and an error strip with squiggles for problems and find matches.
+- Multiple carets (Alt+Shift+Click, box selection, Alt+J), an inline find / replace bar, go to line, a status bar with position, language, encoding and line endings, file open / save in the background.
+- Autocomplete with fuzzy ranking, snippets, signature help and Java type inference, and a small API for your own `CompletionProvider`s.
+- Macros (`getMacroManager()`: record with Ctrl+Shift+R, play back once, many times or until nothing changes, store and export) and a spell checker (`getSpellCheckManager()`: wavy underlines, suggestions, ignore / add to dictionary, pluggable `SpellChecker` engines and dictionary files).
+- `Theme.tessel()` builds the colours from the active palette; `editor.setTheme(...)` pins a theme of your own and `setFollowTesselTheme(true)` goes back to following Tessel.
+
+The full guide (architecture, API, keyboard reference, how to add a language or a completion provider) is in [`docs/code-editor.md`](docs/code-editor.md). The gallery's **Code Editor** page shows it, and `./build.sh --test` runs its unit tests (see [`lib/README.md`](lib/README.md)).
 
 ### SplitButton and DropDownButton
 

@@ -2,12 +2,13 @@
 #
 #   ./build.ps1            -> dist/tessel-laf-<v>.jar, tessel-laf-<v>-sources.jar, tessel-gallery-<v>.jar
 #   ./build.ps1 -Run       -> builds, then starts the gallery
+#   ./build.ps1 -Test      -> builds, then runs the unit tests (needs lib/junit-platform-console-standalone-*.jar)
 #
 # Requires JDK 17 or newer on the PATH. The jars target Java 17.
-param([switch]$Run)
+param([switch]$Run, [switch]$Test)
 
 $ErrorActionPreference = 'Stop'
-$version = '1.1.0'
+$version = '1.2.0'
 $root = $PSScriptRoot
 $build = Join-Path $root 'build'
 $dist = Join-Path $root 'dist'
@@ -102,5 +103,20 @@ Invoke-Tool jar --create --file $galleryJar --manifest $galleryManifest --main-c
 
 Write-Host ""
 Get-ChildItem $dist | ForEach-Object { Write-Host ("  {0,-36} {1,8:N0} bytes" -f $_.Name, $_.Length) }
+
+if ($Test) {
+    $junit = Get-ChildItem (Join-Path $root 'lib') -Filter 'junit-platform-console-standalone-*.jar' | Select-Object -First 1
+    if (-not $junit) { throw "Tests need lib/junit-platform-console-standalone-<version>.jar (see lib/README.md)." }
+    Write-Host ""
+    Write-Host "Compiling tests..."
+    $testClasses = Join-Path $build 'test'
+    New-Item -ItemType Directory -Force $testClasses | Out-Null
+    $testSrc = Join-Path $root 'tessel-laf/src/test/java'
+    Get-Sources $testSrc | Set-Content (Join-Path $build 'test-sources.txt') -Encoding ascii
+    $sep = [IO.Path]::PathSeparator
+    Invoke-Tool javac --release 17 -encoding UTF-8 -cp "$($junit.FullName)$sep$libJar" -d $testClasses "@$(Join-Path $build 'test-sources.txt')"
+    & $tools.java "-Dtessel.codeEditor.config.dir=$(Join-Path $build 'test-config')" -jar $junit.FullName execute --class-path $libJar --class-path $testClasses --scan-classpath $testClasses --details=summary
+    if ($LASTEXITCODE -ne 0) { throw "tests failed" }
+}
 
 if ($Run) { & $tools.java -jar $galleryJar }
